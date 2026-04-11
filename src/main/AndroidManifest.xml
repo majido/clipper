@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="ca.zgrs.clipper"
   android:versionCode="3" android:versionName="2.0" android:enabled="true">
 
   <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
@@ -24,6 +25,10 @@
             <category android:name="android.intent.category.DEFAULT" />
         </intent-filter>
     </activity>
+    <provider android:name=".ClipboardProvider"
+        android:authorities="ca.zgrs.clipper"
+        android:exported="true" />
+
     <service android:name=".ClipboardService"
         android:exported="false"
         android:enabled="true"

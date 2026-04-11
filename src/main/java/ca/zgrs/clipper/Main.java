@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -24,6 +25,7 @@ public class Main extends Activity {
     private Intent pendingIntent = null;
     private boolean hasFocus = false;
     private Handler handler = new Handler(Looper.getMainLooper());
+    private ClipperReceiver clipperReceiver = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -32,6 +34,10 @@ public class Main extends Activity {
 
         // Store intent for later processing when we have focus
         pendingIntent = getIntent();
+
+        // Register broadcast receiver dynamically so it can access clipboard
+        // (manifest-declared receivers are blocked by background execution limits on Android 8+)
+        registerClipperReceiver();
 
         // Request notification permission on Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -47,6 +53,32 @@ public class Main extends Activity {
         } else {
             startClipboardService();
         }
+    }
+
+    private void registerClipperReceiver() {
+        if (clipperReceiver != null) return;
+        clipperReceiver = new ClipperReceiver();
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(ClipperReceiver.ACTION_GET);
+        filter.addAction(ClipperReceiver.ACTION_SET);
+        filter.addAction(ClipperReceiver.ACTION_GET_SHORT);
+        filter.addAction(ClipperReceiver.ACTION_SET_SHORT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(clipperReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(clipperReceiver, filter);
+        }
+        Log.d(TAG, "ClipperReceiver registered dynamically");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (clipperReceiver != null) {
+            unregisterReceiver(clipperReceiver);
+            clipperReceiver = null;
+            Log.d(TAG, "ClipperReceiver unregistered");
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -65,9 +97,30 @@ public class Main extends Activity {
         super.onWindowFocusChanged(hasFocus);
         this.hasFocus = hasFocus;
         Log.d(TAG, "onWindowFocusChanged: " + hasFocus);
-        if (hasFocus && pendingIntent != null) {
-            // Delay to ensure focus is fully established
-            handler.postDelayed(this::processPendingIntent, 500);
+        if (hasFocus) {
+            // Read clipboard while we have focus and store for ContentProvider
+            // (only Activity with focus can read clipboard on Android 13+)
+            readClipboardForProvider();
+            if (pendingIntent != null) {
+                handler.postDelayed(this::processPendingIntent, 300);
+            }
+        }
+    }
+
+    /** Read clipboard from Activity context (has focus) and store for ContentProvider to return. */
+    private void readClipboardForProvider() {
+        try {
+            ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData clipData = cb.getPrimaryClip();
+            if (clipData != null && clipData.getItemCount() > 0) {
+                CharSequence text = clipData.getItemAt(0).getText();
+                ClipboardProvider.setLastClipboardRead(text != null ? text.toString() : "");
+                Log.d(TAG, "Clipboard read for provider: " + text);
+            } else {
+                ClipboardProvider.setLastClipboardRead("");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to read clipboard: " + e.getMessage());
         }
     }
 

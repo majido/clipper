@@ -11,7 +11,8 @@ import android.util.Log;
 
 /*
  * Receives broadcast commands and controls clipboard accordingly.
- * The broadcast receiver is active only as long as the application, or its service is active.
+ * Requires READ_CLIPBOARD appops grant on Android 13+:
+ *   adb shell appops set ca.zgrs.clipper READ_CLIPBOARD allow
  */
 public class ClipperReceiver extends BroadcastReceiver {
     private static String TAG = "ClipboardReceiver";
