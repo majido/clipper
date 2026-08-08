@@ -28,7 +28,7 @@ Usage example using broadcast intent:
 # Building
 Build using maven
 
-1. update pom.xml and set ANDROID_HOME in enviroment.
+1. update pom.xml and set ANDROID_HOME in environment.
 2. build: `mvn package` 
 3. deploy: `mvn android:deploy`
 
