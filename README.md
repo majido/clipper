@@ -6,11 +6,13 @@ Clipper is a small Android app for interacting with the system clipboard through
 
 This version targets Android 14 API 34 and supports Android 5.0 API 21 or later.
 
-Android 10 and later restrict clipboard reads to the focused app or the default input method. A foreground service does not grant background clipboard-read access. Consequently:
+[Android 10 and later restrict clipboard reads](https://developer.android.com/about/versions/10/privacy/changes#clipboard-data) to the focused app or the default input method. A foreground service does not grant background clipboard-read access. Consequently:
 
 - Clipboard writes remain available from ADB while Clipper is in the background.
 - Clipboard reads on Android 10 and later require the Clipper activity to have input focus.
-- This version does not resolve issue #13.
+- This version does not resolve [upstream issue #13](https://github.com/majido/clipper/issues/13).
+
+ADBKeyBoard is an IME-based text-injection tool. It does not provide clipboard get/set operations and is not a workaround for the background clipboard-read restriction.
 
 ## Installation
 
