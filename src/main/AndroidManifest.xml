@@ -25,8 +25,10 @@
             <category android:name="android.intent.category.DEFAULT" />
         </intent-filter>
     </activity>
+
     <provider android:name=".ClipboardProvider"
         android:authorities="ca.zgrs.clipper"
+        android:permission="android.permission.DUMP"
         android:exported="true" />
 
     <service android:name=".ClipboardService"
@@ -35,7 +37,5 @@
         android:foregroundServiceType="specialUse">
         <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="clipboard_access" />
     </service>
-
   </application>
-
 </manifest>

@@ -5,7 +5,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -14,18 +16,22 @@ public class ClipboardService extends Service {
     private static final String TAG = "ClipboardService";
     private static final String CHANNEL_ID = "clipper_service_channel";
     private static final int NOTIFICATION_ID = 1;
+    private static final String ADB_PERMISSION = "android.permission.DUMP";
+
+    private ClipperReceiver clipperReceiver;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        Log.d(TAG, "ClipboardService created");
         createNotificationChannel();
+        registerClipperReceiver();
+        Log.d(TAG, "ClipboardService created");
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Log.d(TAG, "ClipboardService started");
         startForeground(NOTIFICATION_ID, createNotification());
+        Log.d(TAG, "ClipboardService started");
         return START_STICKY;
     }
 
@@ -36,8 +42,37 @@ public class ClipboardService extends Service {
 
     @Override
     public void onDestroy() {
+        if (clipperReceiver != null) {
+            unregisterReceiver(clipperReceiver);
+            clipperReceiver = null;
+        }
         Log.d(TAG, "ClipboardService destroyed");
         super.onDestroy();
+    }
+
+    private void registerClipperReceiver() {
+        if (clipperReceiver != null) {
+            return;
+        }
+
+        clipperReceiver = new ClipperReceiver();
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(ClipperReceiver.ACTION_GET);
+        filter.addAction(ClipperReceiver.ACTION_SET);
+        filter.addAction(ClipperReceiver.ACTION_GET_SHORT);
+        filter.addAction(ClipperReceiver.ACTION_SET_SHORT);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(
+                clipperReceiver,
+                filter,
+                ADB_PERMISSION,
+                null,
+                Context.RECEIVER_EXPORTED
+            );
+        } else {
+            registerReceiver(clipperReceiver, filter, ADB_PERMISSION, null);
+        }
     }
 
     private void createNotificationChannel() {
@@ -47,7 +82,7 @@ public class ClipboardService extends Service {
                 "Clipper Service",
                 NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Keeps Clipper running for clipboard access");
+            channel.setDescription("Keeps ADB clipboard commands available");
             channel.setShowBadge(false);
 
             NotificationManager manager = getSystemService(NotificationManager.class);
@@ -60,7 +95,9 @@ public class ClipboardService extends Service {
     private Notification createNotification() {
         Intent notificationIntent = new Intent(this, Main.class);
         PendingIntent pendingIntent = PendingIntent.getActivity(
-            this, 0, notificationIntent,
+            this,
+            0,
+            notificationIntent,
             PendingIntent.FLAG_IMMUTABLE
         );
 
@@ -73,7 +110,7 @@ public class ClipboardService extends Service {
 
         return builder
             .setContentTitle("Clipper")
-            .setContentText("Clipboard service is running")
+            .setContentText("ADB clipboard commands are available")
             .setSmallIcon(R.drawable.icon)
             .setContentIntent(pendingIntent)
             .setOngoing(true)

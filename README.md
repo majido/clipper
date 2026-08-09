@@ -1,34 +1,84 @@
 # Clipper
-Simple app to interact with Android system clipboard service via adb shell one liners.
 
-# Installation
-Download the [application apk](https://github.com/majido/clipper/releases/download/v1.2.1/clipper.apk) and manually install application on your android device.
+Clipper is a small Android app for interacting with the system clipboard through ADB commands.
 
-# Usage
-Assuming you have already installed the app, connect to your emulator or phone using adb shell.
-First start the service. You can do this either by opening the application or using the following commands on ADB shell
-	$ adb shell
-	# am startservice ca.zgrs.clipper/.ClipboardService
+## Android compatibility
 
+This version targets Android 14 API 34 and supports Android 5.0 API 21 or later.
 
-Once service is started you can invoke clipper service by broadcasting intents.
-The intent's *Action* can be either "get" or "set". When setting the clipboard value, pass your string as an *Extra* parameter.
+Android 10 and later restrict clipboard reads to the focused app or the default input method. A foreground service does not grant background clipboard-read access. Consequently:
 
-* Supported actions
-  1. **get**: print the value in clipboard into logs (TODO: print the value on standard output)
-  2. **set**: sets the clipboard content to the string passed via extra parameter "text"
-* Supported extras
-  1. **text**: The text that you want to be copied in the clipboard
+- Clipboard writes remain available from ADB while Clipper is in the background.
+- Clipboard reads on Android 10 and later require the Clipper activity to have input focus.
+- This version does not resolve issue #13.
 
-Usage example using broadcast intent:
+## Installation
 
-	# am broadcast -a clipper.set -e text "this can be pasted now"
-	# am broadcast -a clipper.get
+Build the APK and install it with:
 
-# Building
-Build using maven
+```sh
+adb install -r build/outputs/apk/debug/clipper-debug.apk
+```
 
-1. update pom.xml and set ANDROID_HOME in enviroment.
-2. build: `mvn package` 
-3. deploy: `mvn android:deploy`
+Open Clipper once to start its foreground service:
 
+```sh
+adb shell am start -n ca.zgrs.clipper/.Main
+```
+
+## Usage
+
+### Set clipboard text
+
+The ContentProvider command works without starting the foreground service:
+
+```sh
+adb shell content call \
+  --uri content://ca.zgrs.clipper \
+  --method set \
+  --arg "this can be pasted now"
+```
+
+After Clipper has been opened, the broadcast interface remains available:
+
+```sh
+adb shell am broadcast \
+  -p ca.zgrs.clipper \
+  -a clipper.set \
+  -e text "this can be pasted now"
+```
+
+### Get clipboard text
+
+On Android 9 and earlier, the provider can read the clipboard while Clipper is in the background:
+
+```sh
+adb shell content call \
+  --uri content://ca.zgrs.clipper \
+  --method get
+```
+
+On Android 10 and later, bring Clipper to the foreground before reading:
+
+```sh
+adb shell am start -W -n ca.zgrs.clipper/.Main
+adb shell content call \
+  --uri content://ca.zgrs.clipper \
+  --method get
+```
+
+The provider returns `FOREGROUND_REQUIRED` when Android 10 or later blocks a background read. It never returns a previously cached clipboard value.
+
+The legacy broadcast command also remains available while the service is running:
+
+```sh
+adb shell am broadcast -p ca.zgrs.clipper -a clipper.get
+```
+
+## Building
+
+Set `ANDROID_HOME` to an Android SDK containing platform and build-tools version 34, then run:
+
+```sh
+gradle assembleDebug
+```
