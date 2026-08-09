@@ -1,1 +1,29 @@
-target
+# Maven
+target/
+
+# Gradle
+.gradle/
+build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Build outputs
+*.apk
+*.ap_
+*.dex
+*.idsig
+
+# Temp files
+*.class
+*.log
+*.tmp
+*.temp
+nul
+tmpclaude-*
+
+# OS
+.DS_Store
+Thumbs.db
